@@ -5,7 +5,7 @@ set -eu
 # Installs frps only with systemd service.
 
 SCRIPT_VERSION="2.0.0"
-FRP_VERSION="${FRP_VERSION:-0.68.1}"
+FRP_VERSION="${FRP_VERSION:-latest}"
 TMP_ROOT="/tmp/frp-openwrt-download"
 FRP_DIR="/etc/frp"
 FRPS_BIN="/usr/bin/frps"
@@ -34,7 +34,7 @@ FRP 服务器一键安装脚本 v${SCRIPT_VERSION}
   sh install-server.sh [选项]
 
 选项:
-  --version VER   指定 FRP 版本（默认: ${FRP_VERSION}）
+  --version VER   指定 FRP 版本（默认: 最新版；也可填 latest 或具体版本号，如 0.68.1）
   --arch ARCH     手动指定 FRP 架构
   -h, --help      显示帮助
 
@@ -119,6 +119,31 @@ get_public_ip() {
         case "$ip" in *.*.*.*) printf '%s\n' "$ip"; return 0 ;; esac
     done
     printf '%s\n' "未知"
+}
+
+get_latest_version() {
+    local tag=""
+    local api_url="https://api.github.com/repos/fatedier/frp/releases/latest"
+
+    # 方法1: GitHub API（取 tag_name，如 v0.72.0）
+    if command -v curl >/dev/null 2>&1; then
+        tag="$(curl -fsSL --connect-timeout 5 --max-time 10 "$api_url" 2>/dev/null | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/[^0-9]*\([0-9][0-9.]*\).*/\1/' || true)"
+    elif command -v wget >/dev/null 2>&1; then
+        tag="$(wget -qO- --timeout=10 "$api_url" 2>/dev/null | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/[^0-9]*\([0-9][0-9.]*\).*/\1/' || true)"
+    fi
+
+    # 方法2: 跟随 https://github.com/fatedier/frp/releases/latest 的跳转
+    if [ -z "$tag" ] && command -v curl >/dev/null 2>&1; then
+        tag="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 5 --max-time 10 https://github.com/fatedier/frp/releases/latest 2>/dev/null | sed 's/.*\/v//' || true)"
+    fi
+
+    # 兜底：两个方法都失败时用已知版本
+    if [ -z "$tag" ]; then
+        warn "无法获取最新版本号，改用默认版本 0.68.1"
+        tag="0.68.1"
+    fi
+
+    printf '%s\n' "$tag"
 }
 
 download_frp() {
@@ -293,6 +318,11 @@ main() {
 
     local arch public_ip
     arch="$(detect_arch "$manual_arch")"
+
+    if [ "$FRP_VERSION" = "latest" ]; then
+        FRP_VERSION="$(get_latest_version)"
+        log "将安装最新版 FRP: ${FRP_VERSION}"
+    fi
 
     configure_dashboard
     public_ip="$(get_public_ip)"
