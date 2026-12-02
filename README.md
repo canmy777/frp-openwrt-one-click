@@ -5,18 +5,12 @@
 - 支持服务器端 `frps` 和客户端 `frpc` 部署
 - 支持软路由 / OpenWrt / iStoreOS 安装和管理
 - 支持菜单一键更新 `frps` / `frpc`，更新时保留现有配置
-- 默认 FRP 版本：`0.68.1`
+- 默认 FRP 版本：`最新版`
 
 ## 一键安装
 
 ```sh
-bash <(curl -Ls https://raw.githubusercontent.com/slobys/frp-openwrt-one-click/master/bootstrap.sh)
-```
-
-国内服务器：
-
-```sh
-bash <(curl -Ls https://gitee.com/naiyou88/frp-openwrt-one-click/raw/master/bootstrap-gitee.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/canmy777/frp-openwrt-one-click/master/bootstrap.sh)
 ```
 
 以后再次打开菜单：
