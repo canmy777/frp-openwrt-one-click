@@ -5,7 +5,7 @@ set -eu
 # Installs frps and/or frpc with procd init.d services.
 
 SCRIPT_VERSION="1.3.3"
-FRP_VERSION="${FRP_VERSION:-0.68.1}"
+FRP_VERSION="${FRP_VERSION:-latest}"
 INSTALL_MODE="both"
 TMP_ROOT="/tmp/frp-openwrt-download"
 FRP_DIR="/etc/frp"
@@ -48,7 +48,7 @@ FRP OpenWrt/iStoreOS 一键安装脚本 v${SCRIPT_VERSION}
   --both          安装 frps + frpc（默认，适合 iStoreOS 同机运行）
   --frps-only     只安装服务端 frps
   --frpc-only     只安装客户端 frpc
-  --version VER   指定 FRP 版本（默认: ${FRP_VERSION}）
+  --version VER   指定 FRP 版本（默认: 最新版；也可填 latest 或具体版本号，如 0.68.1）
   --arch ARCH     手动指定 FRP 架构，如 arm64/amd64/arm/mipsle
   -h, --help      显示帮助
 
@@ -259,6 +259,31 @@ get_public_ip() {
         esac
     done
     printf '%s\n' "未知"
+}
+
+get_latest_version() {
+    local tag=""
+    local api_url="https://api.github.com/repos/fatedier/frp/releases/latest"
+
+    # 方法1: GitHub API（取 tag_name，如 v0.72.0）
+    if command -v wget >/dev/null 2>&1; then
+        tag="$(wget -qO- --timeout=10 "$api_url" 2>/dev/null | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/[^0-9]*\([0-9][0-9.]*\).*/\1/' || true)"
+    elif command -v curl >/dev/null 2>&1; then
+        tag="$(curl -fsSL --connect-timeout 5 --max-time 10 "$api_url" 2>/dev/null | grep -o '"tag_name": *"[^"]*"' | head -1 | sed 's/[^0-9]*\([0-9][0-9.]*\).*/\1/' || true)"
+    fi
+
+    # 方法2: 跟随 https://github.com/fatedier/frp/releases/latest 的跳转（仅 curl）
+    if [ -z "$tag" ] && command -v curl >/dev/null 2>&1; then
+        tag="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 5 --max-time 10 https://github.com/fatedier/frp/releases/latest 2>/dev/null | sed 's/.*\/v//' || true)"
+    fi
+
+    # 兜底：两个方法都失败时用已知版本
+    if [ -z "$tag" ]; then
+        warn "无法获取最新版本号，改用默认版本 0.68.1"
+        tag="0.68.1"
+    fi
+
+    printf '%s\n' "$tag"
 }
 
 download_frp() {
@@ -529,6 +554,10 @@ main() {
 
     local arch lan_ip wan_ip public_ip need_frps need_frpc
     arch="$(detect_arch)"
+    if [ "$FRP_VERSION" = "latest" ]; then
+        FRP_VERSION="$(get_latest_version)"
+        log "将安装最新版 FRP: ${FRP_VERSION}"
+    fi
     lan_ip="$(get_lan_ip)"
     wan_ip="$(get_wan_ip)"
     public_ip="$(get_public_ip)"
