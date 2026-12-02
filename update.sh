@@ -5,7 +5,7 @@ set -eu
 
 SCRIPT_VERSION="1.0.0"
 FRP_VERSION="${FRP_VERSION:-}"
-FALLBACK_FRP_VERSION="0.68.1"
+FALLBACK_FRP_VERSION="0.72.0"
 INSTALL_MODE="auto"
 TMP_ROOT="/tmp/frp-openwrt-update"
 FRPS_BIN="/usr/bin/frps"
@@ -26,7 +26,7 @@ FRP 一键更新脚本 v${SCRIPT_VERSION}
   --both          更新 frps + frpc
   --frps-only     只更新 frps
   --frpc-only     只更新 frpc
-  --version VER   指定 FRP 版本（例如: 0.68.1）
+  --version VER   指定 FRP 版本（例如: 0.72.0）
   --arch ARCH     手动指定 FRP 架构
   -h, --help      显示帮助
 
@@ -111,7 +111,7 @@ resolve_version() {
     FRP_VERSION="$(get_latest_version)"
     if [ -z "$FRP_VERSION" ]; then
         FRP_VERSION="$FALLBACK_FRP_VERSION"
-        warn "获取最新版本失败，使用默认版本 ${FRP_VERSION}。如需指定版本：sh update.sh --version 0.68.1"
+        warn "获取最新版本失败，使用默认版本 ${FRP_VERSION}。如需指定版本：sh update.sh --version 0.72.0"
     fi
     printf '%s\n' "$FRP_VERSION"
 }
