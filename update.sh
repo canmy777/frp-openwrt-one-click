@@ -6,6 +6,9 @@ set -eu
 SCRIPT_VERSION="1.0.0"
 FRP_VERSION="${FRP_VERSION:-}"
 FALLBACK_FRP_VERSION="0.72.0"
+
+# 镜像列表（按实测速度排序，可用环境变量 MIRRORS 覆盖）
+MIRRORS="${MIRRORS:-https://gh-proxy.org/ https://gh-proxy.com/ https://ghproxy.net/}"
 INSTALL_MODE="auto"
 TMP_ROOT="/tmp/frp-openwrt-update"
 FRPS_BIN="/usr/bin/frps"
@@ -148,6 +151,38 @@ download_file() {
     fi
 }
 
+# 依次尝试各镜像下载，成功返回 0，全部失败返回 1
+# 会校验文件是否为有效 gzip（防镜像返回错误页），无效则换下一个
+download_via_mirrors() {
+    local pkg="$1"
+    local base="$2"
+    local mirror url valid
+    for mirror in $MIRRORS; do
+        url="${mirror}${base}"
+        log "尝试镜像下载: ${mirror}"
+        rm -f "$pkg"
+        if command -v wget >/dev/null 2>&1; then
+            wget -O "$pkg" "$url" 2>/dev/null || continue
+        else
+            curl -fL -o "$pkg" "$url" 2>/dev/null || continue
+        fi
+        valid=0
+        if [ -s "$pkg" ]; then
+            if command -v gzip >/dev/null 2>&1; then
+                gzip -t "$pkg" 2>/dev/null && valid=1
+            else
+                [ "$(wc -c < "$pkg" 2>/dev/null || echo 0)" -gt 1000000 ] && valid=1
+            fi
+        fi
+        if [ "$valid" = "1" ]; then
+            log "镜像 ${mirror} 下载成功"
+            return 0
+        fi
+        warn "镜像 ${mirror} 返回的文件无效，尝试下一个"
+    done
+    return 1
+}
+
 download_frp() {
     local arch="$1"
     local pkg="frp_${FRP_VERSION}_linux_${arch}.tar.gz"
@@ -161,9 +196,8 @@ download_frp() {
     log "下载 FRP ${FRP_VERSION} (${arch})"
     if ! download_file "$url" "$pkg"; then
         rm -f "$pkg"
-        url="https://ghfast.top/${base}"
         log "GitHub 下载失败，切换到镜像下载"
-        download_file "$url" "$pkg"
+        download_via_mirrors "$pkg" "$base" || die "所有镜像下载均失败"
     fi
 
     log "解压 ${pkg}"
