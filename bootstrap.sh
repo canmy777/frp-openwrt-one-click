@@ -3,7 +3,7 @@ set -eu
 
 # Download FRP OpenWrt one-click project scripts once, then launch menu.sh.
 
-REPO_RAW="${REPO_RAW:-https://github.com/slobys/frp-openwrt-one-click/raw/master}"
+REPO_RAW="${REPO_RAW:-https://github.com/canmy777/frp-openwrt-one-click/raw/master}"
 REPO_GITEE="${REPO_GITEE:-https://gitee.com/naiyou88/frp-openwrt-one-click/raw/master}"
 
 # If first arg is "gitee", use Gitee directly and persist preference
