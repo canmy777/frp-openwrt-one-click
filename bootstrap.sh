@@ -4,19 +4,14 @@ set -eu
 # Download FRP OpenWrt one-click project scripts once, then launch menu.sh.
 
 REPO_RAW="${REPO_RAW:-https://github.com/canmy777/frp-openwrt-one-click/raw/master}"
-REPO_GITEE="${REPO_GITEE:-https://gitee.com/naiyou88/frp-openwrt-one-click/raw/master}"
+# GitHub 加速镜像（国内用户直连较慢时自动切换，可用环境变量 MIRRORS 覆盖）
+MIRRORS="${MIRRORS:-https://gh-proxy.org/ https://gh-proxy.com/ https://ghproxy.net/}"
 
-# If first arg is "gitee", use Gitee directly and persist preference
-if [ "${1:-}" = "gitee" ]; then
-    REPO_RAW="$REPO_GITEE"
-    shift
-    mkdir -p /usr/lib/frp-openwrt-one-click
-    touch /usr/lib/frp-openwrt-one-click/.gitee
-fi
-[ -f /usr/lib/frp-openwrt-one-click/.gitee ] && REPO_RAW="$REPO_GITEE"
+# 旧版本留下的 Gitee 标记已废弃，清理掉
+rm -f /usr/lib/frp-openwrt-one-click/.gitee 2>/dev/null || true
 WORKDIR="${WORKDIR:-/usr/lib/frp-openwrt-one-click}"
 FRP_FORCE_UPDATE="${FRP_FORCE_UPDATE:-0}"
-SCRIPT_BUNDLE_VERSION="2.4.0"
+SCRIPT_BUNDLE_VERSION="2.4.1"
 VERSION_FILE=".bundle-version"
 CACHE_BUST="${CACHE_BUST:-$(date +%s 2>/dev/null || echo fresh)}"
 PRINTED=""
@@ -27,41 +22,34 @@ die() { printf '%s\n' "[ERROR] $*" >&2; exit 1; }
 download() {
     url="$1"
     dest="$2"
-    if command -v wget >/dev/null 2>&1; then
-        if ! wget -q --timeout=2 --tries=1 -O "$dest" "$url" 2>/dev/null; then
-            if [ -z "${GITEE_SWITCHED:-}" ]; then
-                GITEE_SWITCHED=1
-                REPO_RAW="$REPO_GITEE"
-                url="${REPO_RAW}/${file}?v=${CACHE_BUST}"
-                log "GitHub 较慢，切换至 Gitee 国内源"
-                wget -q -O "$dest" "$url"
-            fi
+    # 先直连 GitHub，失败或超时再依次尝试加速镜像
+    for prefix in "" $MIRRORS; do
+        if [ -n "$prefix" ] && [ -z "${MIRROR_PRINTED:-}" ]; then
+            MIRROR_PRINTED=1
+            log "GitHub 直连较慢，切换至加速镜像"
         fi
-    elif command -v curl >/dev/null 2>&1; then
-        if ! curl -fsSL --max-time 4 -o "$dest" "$url" 2>/dev/null; then
-            if [ -z "${GITEE_SWITCHED:-}" ]; then
-                GITEE_SWITCHED=1
-                REPO_RAW="$REPO_GITEE"
-                url="${REPO_RAW}/${file}?v=${CACHE_BUST}"
-                log "GitHub 较慢，切换至 Gitee 国内源"
-                curl -fsSL -o "$dest" "$url"
-            fi
+        if command -v wget >/dev/null 2>&1; then
+            wget -q --timeout=5 --tries=1 -O "$dest" "${prefix}${url}" 2>/dev/null && [ -s "$dest" ] && return 0
+        elif command -v curl >/dev/null 2>&1; then
+            curl -fsSL --max-time 10 -o "$dest" "${prefix}${url}" 2>/dev/null && [ -s "$dest" ] && return 0
+        else
+            die "缺少下载工具：请先安装 wget 或 curl"
         fi
-    else
-        die "缺少下载工具：请先安装 wget 或 curl"
-    fi
+    done
+    return 1
 }
 
 printf '%s\n' "==> 启动 FRP 管理菜单"
 
-# If run via bash <(curl ...), self-install as /usr/bin/frp for future use
-if [ ! -f /usr/bin/frp ]; then
-    if command -v wget >/dev/null 2>&1; then
-        wget -q -O /usr/bin/frp "${REPO_RAW}/bootstrap.sh" 2>/dev/null || true
-    elif command -v curl >/dev/null 2>&1; then
-        curl -fsSL -o /usr/bin/frp "${REPO_RAW}/bootstrap.sh" 2>/dev/null || true
-    fi
-    [ -s /usr/bin/frp ] && chmod +x /usr/bin/frp || true
+# Self-install / self-update as /usr/bin/frp for future use.
+# Download to a temp file and mv over the old one, so an existing
+# launcher is refreshed instead of staying stale forever.
+download "${REPO_RAW}/bootstrap.sh?v=${CACHE_BUST}" /usr/bin/frp.new || true
+if [ -s /usr/bin/frp.new ]; then
+    chmod +x /usr/bin/frp.new
+    mv -f /usr/bin/frp.new /usr/bin/frp
+else
+    rm -f /usr/bin/frp.new
 fi
 
 mkdir -p "$WORKDIR"
@@ -78,7 +66,7 @@ for file in install-openwrt.sh install-server.sh update.sh uninstall-openwrt.sh 
         :
     else
         [ "$PRINTED" = "1" ] || { log "正在更新脚本..."; PRINTED="1"; }
-        download "${REPO_RAW}/${file}?v=${CACHE_BUST}" "$file"
+        download "${REPO_RAW}/${file}?v=${CACHE_BUST}" "$file" || die "脚本下载失败: $file"
         chmod +x "$file"
     fi
 done
