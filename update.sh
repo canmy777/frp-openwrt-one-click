@@ -5,7 +5,7 @@ set -eu
 
 SCRIPT_VERSION="1.0.0"
 FRP_VERSION="${FRP_VERSION:-}"
-FALLBACK_FRP_VERSION="0.72.0"
+FALLBACK_FRP_VERSION="0.72.1"
 
 # 镜像列表（按实测速度排序，可用环境变量 MIRRORS 覆盖）
 MIRRORS="${MIRRORS:-https://gh-proxy.org/ https://gh-proxy.com/ https://ghproxy.net/}"

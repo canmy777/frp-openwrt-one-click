@@ -142,8 +142,8 @@ get_latest_version() {
 
     # 兜底：两个方法都失败时用已知版本
     if [ -z "$tag" ]; then
-        warn "无法获取最新版本号，改用默认版本 0.68.1"
-        tag="0.68.1"
+        warn "无法获取最新版本号，改用默认版本 0.72.1"
+        tag="0.72.1"
     fi
 
     printf '%s\n' "$tag"
