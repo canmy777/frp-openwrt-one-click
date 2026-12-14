@@ -218,8 +218,10 @@ install_bin() {
     local dest="$2"
     [ -f "${FRP_EXTRACT_DIR}/${name}" ] || die "安装包内未找到 ${name}"
     backup_bin "$dest"
-    cp "${FRP_EXTRACT_DIR}/${name}" "$dest"
-    chmod +x "$dest"
+    # 先写临时文件再 mv 替换：直接 cp 覆盖运行中的二进制会报 Text file busy
+    cp "${FRP_EXTRACT_DIR}/${name}" "${dest}.new"
+    chmod +x "${dest}.new"
+    mv -f "${dest}.new" "$dest"
     log "${name} 已更新到版本: $($dest -v)"
 }
 

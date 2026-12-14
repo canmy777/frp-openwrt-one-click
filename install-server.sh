@@ -250,8 +250,10 @@ download_frp() {
 }
 
 install_frps_bin() {
-    cp "${FRP_EXTRACT_DIR}/frps" "$FRPS_BIN"
-    chmod +x "$FRPS_BIN"
+    # 先写临时文件再 mv 替换：直接 cp 覆盖运行中的二进制会报 Text file busy
+    cp "${FRP_EXTRACT_DIR}/frps" "${FRPS_BIN}.new"
+    chmod +x "${FRPS_BIN}.new"
+    mv -f "${FRPS_BIN}.new" "$FRPS_BIN"
     log "frps 版本: $($FRPS_BIN -v)"
 }
 

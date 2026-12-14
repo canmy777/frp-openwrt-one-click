@@ -282,8 +282,8 @@ get_latest_version() {
 
     # 兜底：两个方法都失败时用已知版本
     if [ -z "$tag" ]; then
-        warn "无法获取最新版本号，改用默认版本 0.72.1"
-        tag="0.72.1"
+        warn "无法获取最新版本号，改用默认版本 0.68.1"
+        tag="0.68.1"
     fi
 
     printf '%s\n' "$tag"
@@ -390,14 +390,17 @@ install_bins() {
     local need_frpc="$2"
 
     [ "$need_frps" = "1" ] && {
-        cp "${FRP_EXTRACT_DIR}/frps" "$FRPS_BIN"
-        chmod +x "$FRPS_BIN"
+        # 先写临时文件再 mv 替换：直接 cp 覆盖运行中的二进制会报 Text file busy
+        cp "${FRP_EXTRACT_DIR}/frps" "${FRPS_BIN}.new"
+        chmod +x "${FRPS_BIN}.new"
+        mv -f "${FRPS_BIN}.new" "$FRPS_BIN"
         log "frps 版本: $($FRPS_BIN -v)"
     }
 
     [ "$need_frpc" = "1" ] && {
-        cp "${FRP_EXTRACT_DIR}/frpc" "$FRPC_BIN"
-        chmod +x "$FRPC_BIN"
+        cp "${FRP_EXTRACT_DIR}/frpc" "${FRPC_BIN}.new"
+        chmod +x "${FRPC_BIN}.new"
+        mv -f "${FRPC_BIN}.new" "$FRPC_BIN"
         log "frpc 版本: $($FRPC_BIN -v)"
     }
 }
